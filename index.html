@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surya Forecast · JRP-IND-01</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --ink:#0b0f1a;--ink2:#141927;--ink3:#1c2438;--ink4:#243050;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);
+  --sol:#ffb700;--sol2:#ff8c00;--sol3:rgba(255,183,0,0.12);
+  --teal:#00d4c8;--teal2:rgba(0,212,200,0.12);
+  --violet:#9d6fff;--violet2:rgba(157,111,255,0.12);
+  --green:#22d36b;--red:#ff4d6a;--blue:#3b9eff;
+  --txt:#f0f4ff;--txt2:#8892aa;--txt3:#4a5568;
+  --r:10px;--r2:16px;
+  --s1:#00d4c8;--s2:#ffb700;--s3:#9d6fff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--ink);color:var(--txt);
+  font-family:'Syne',sans-serif;
+  min-height:100vh;overflow-x:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% -10%,rgba(255,183,0,0.05) 0%,transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 100%,rgba(0,212,200,0.04) 0%,transparent 60%);
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--ink2)}
+::-webkit-scrollbar-thumb{background:var(--ink4);border-radius:2px}
+
+/* ── NAV ── */
+nav{
+  position:sticky;top:0;z-index:200;
+  height:56px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;
+  background:rgba(11,15,26,0.88);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+.nav-brand{
+  display:flex;align-items:center;gap:10px;
+  font-family:'Syne',sans-serif;font-weight:800;font-size:15px;letter-spacing:0.03em;
+}
+.nav-brand .sun-icon{
+  width:28px;height:28px;position:relative;flex-shrink:0;
+}
+.nav-brand .sun-icon svg{width:100%;height:100%}
+.brand-sub{font-size:10px;font-weight:400;color:var(--txt2);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-top:1px}
+.nav-center{
+  display:flex;align-items:center;gap:6px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2);
+}
+.pulse{width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,211,107,0.5)}50%{box-shadow:0 0 0 5px rgba(34,211,107,0)}}
+.nav-right{display:flex;align-items:center;gap:12px}
+#liveClock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--sol);letter-spacing:0.05em}
+.badge-online{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.12em;
+  padding:3px 8px;border-radius:3px;text-transform:uppercase;
+  background:rgba(34,211,107,0.12);color:var(--green);border:1px solid rgba(34,211,107,0.25);
+}
+
+/* ── LAYOUT ── */
+.app{display:flex;min-height:calc(100vh - 56px);position:relative;z-index:1}
+
+/* ── SIDEBAR ── */
+aside{
+  width:200px;flex-shrink:0;
+  background:var(--ink2);
+  border-right:1px solid var(--border);
+  padding:20px 0;
+  position:sticky;top:56px;height:calc(100vh - 56px);
+  overflow-y:auto;display:flex;flex-direction:column;
+}
+.sidebar-label{
+  font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt3);
+  letter-spacing:0.15em;text-transform:uppercase;padding:0 18px 10px;
+}
+.step-nav{display:flex;flex-direction:column;gap:2px;padding:0 10px}
+.step-btn{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:8px;
+  border:none;background:transparent;cursor:pointer;
+  color:var(--txt2);font-family:'Syne',sans-serif;font-size:13px;font-weight:600;
+  text-align:left;transition:all 0.2s;width:100%;
+}
+.step-btn:hover{background:rgba(255,255,255,0.05);color:var(--txt)}
+.step-btn.active{background:rgba(255,255,255,0.07);color:var(--txt)}
+.step-dot{
+  width:24px;height:24px;border-radius:6px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;
+  transition:all 0.2s;
+}
+.s1-dot{background:rgba(0,212,200,0.15);color:var(--s1);border:1px solid rgba(0,212,200,0.25)}
+.s2-dot{background:rgba(255,183,0,0.15);color:var(--s2);border:1px solid rgba(255,183,0,0.25)}
+.s3-dot{background:rgba(157,111,255,0.15);color:var(--s3);border:1px solid rgba(157,111,255,0.25)}
+.step-btn.active .s1-dot{background:rgba(0,212,200,0.25);box-shadow:0 0 10px rgba(0,212,200,0.2)}
+.step-btn.active .s2-dot{background:rgba(255,183,0,0.25);box-shadow:0 0 10px rgba(255,183,0,0.2)}
+.step-btn.active .s3-dot{background:rgba(157,111,255,0.25);box-shadow:0 0 10px rgba(157,111,255,0.2)}
+.step-info{display:flex;flex-direction:column;gap:2px}
+.step-name{font-size:12px;font-weight:700}
+.step-desc{font-size:10px;color:var(--txt3);font-weight:400}
+.sidebar-divider{height:1px;background:var(--border);margin:16px 10px}
+.sidebar-meta{padding:0 18px;display:flex;flex-direction:column;gap:8px}
+.meta-row{display:flex;flex-direction:column;gap:2px}
+.meta-label{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt3);letter-spacing:0.1em;text-transform:uppercase}
+.meta-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2)}
+.api-indicator{
+  margin:0 10px;padding:10px 12px;border-radius:8px;
+  background:rgba(34,211,107,0.07);border:1px solid rgba(34,211,107,0.15);
+}
+.api-row{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--txt2);margin-bottom:4px}
+.api-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.api-dot.live{background:var(--green);animation:pulse 2.4s infinite}
+.api-dot.sim{background:var(--sol)}
+#apiLabel{font-family:'JetBrains Mono',monospace;font-size:9px}
+#apiTime{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt3)}
+
+/* ── MAIN ── */
+main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:28px}
+
+/* ── KPI STRIP ── */
+.kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.kpi{
+  background:var(--ink2);border:1px solid var(--border);border-radius:var(--r2);
+  padding:16px 18px;position:relative;overflow:hidden;
+  transition:border-color 0.2s,transform 0.2s;cursor:default;
+}
+.kpi:hover{border-color:var(--border2);transform:translateY(-1px)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi.k1::before{background:linear-gradient(90deg,var(--s3),transparent)}
+.kpi.k2::before{background:linear-gradient(90deg,var(--s2),transparent)}
+.kpi.k3::before{background:linear-gradient(90deg,var(--s3),transparent)}
+.kpi.k4::before{background:linear-gradient(90deg,var(--green),transparent)}
+.kpi.k5::before{background:linear-gradient(90deg,var(--blue),transparent)}
+.kpi-label{font-size:10px;color:var(--txt3);text-transform:uppercase;letter-spacing:0.1em;font-family:'JetBrains Mono',monospace;margin-bottom:8px}
+.kpi-val{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:500;line-height:1;margin-bottom:4px}
+.kpi-unit{font-size:11px;color:var(--txt2);font-family:'JetBrains Mono',monospace}
+.kpi-delta{font-size:10px;margin-top:6px;font-family:'JetBrains Mono',monospace}
+.delta-up{color:var(--green)}.delta-dn{color:var(--red)}.delta-n{color:var(--txt3)}
+
+/* ── SECTION ── */
+.section{display:flex;flex-direction:column;gap:16px}
+.section-head{
+  display:flex;align-items:center;gap:12px;
+  padding-bottom:14px;border-bottom:1px solid var(--border);
+}
+.section-stripe{width:3px;height:28px;border-radius:2px;flex-shrink:0}
+.s1-stripe{background:var(--s1)}
+.s2-stripe{background:var(--s2)}
+.s3-stripe{background:var(--s3)}
+.section-title-wrap{}
+.section-title{font-size:18px;font-weight:800;letter-spacing:-0.01em}
+.section-subtitle{font-size:11px;color:var(--txt3);font-family:'JetBrains Mono',monospace;margin-top:2px}
+.section-badge{
+  margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:0.1em;text-transform:uppercase;padding:4px 10px;border-radius:4px;
+}
+.s1-badge{background:rgba(0,212,200,0.1);color:var(--s1);border:1px solid rgba(0,212,200,0.2)}
+.s2-badge{background:rgba(255,183,0,0.1);color:var(--s2);border:1px solid rgba(255,183,0,0.2)}
+.s3-badge{background:rgba(157,111,255,0.1);color:var(--s3);border:1px solid rgba(157,111,255,0.2)}
+
+/* ── GRID LAYOUTS ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid-12{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.grid-21{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.col-span-2{grid-column:span 2}
+.col-span-3{grid-column:span 3}
+
+/* ── CARD ── */
+.card{
+  background:var(--ink2);border:1px solid var(--border);border-radius:var(--r2);
+  padding:20px;transition:border-color 0.2s;
+}
+.card:hover{border-color:var(--border2)}
+.card-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:16px;
+}
+.card-title{font-size:12px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:0.07em}
+.card-tag{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;
+  padding:3px 7px;border-radius:3px;text-transform:uppercase;
+}
+.tag-teal{background:var(--teal2);color:var(--teal);border:1px solid rgba(0,212,200,0.2)}
+.tag-sol{background:var(--sol3);color:var(--sol);border:1px solid rgba(255,183,0,0.2)}
+.tag-vio{background:var(--violet2);color:var(--violet);border:1px solid rgba(157,111,255,0.2)}
+.tag-grn{background:rgba(34,211,107,0.1);color:var(--green);border:1px solid rgba(34,211,107,0.2)}
+.chart-wrap{position:relative;width:100%}
+
+/* ── STAT METRIC CARDS ── */
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{
+  background:var(--ink3);border:1px solid var(--border);border-radius:var(--r);
+  padding:14px 16px;
+}
+.metric-name{font-size:10px;color:var(--txt3);letter-spacing:0.08em;text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:6px}
+.metric-val{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:500}
+.metric-sub{font-size:10px;color:var(--txt3);margin-top:3px;font-family:'JetBrains Mono',monospace}
+.good{color:var(--green)}.warn{color:var(--sol)}.bad{color:var(--red)}
+
+/* ── WEATHER CARDS ── */
+.day-cards{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.day-card{
+  background:var(--ink3);border:1px solid var(--border);border-radius:var(--r);
+  padding:12px 8px;text-align:center;transition:all 0.2s;cursor:default;
+}
+.day-card:hover{background:var(--ink4);border-color:var(--border2)}
+.day-card.today{border-color:rgba(255,183,0,0.3);background:rgba(255,183,0,0.05)}
+.dc-day{font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;margin-bottom:6px}
+.dc-icon{font-size:20px;margin-bottom:6px;display:block}
+.dc-temp{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;margin-bottom:3px}
+.dc-cloud{font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;margin-bottom:4px}
+.dc-kwh{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sol);font-weight:500}
+
+/* ── LIVE WEATHER WIDGET ── */
+.weather-now{display:flex;flex-direction:column;gap:12px}
+.wn-temp{font-family:'JetBrains Mono',monospace;font-size:48px;font-weight:300;color:var(--sol);line-height:1}
+.wn-desc{font-size:12px;color:var(--txt2);margin-top:4px}
+.wn-stats{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.wn-row{display:flex;align-items:center;justify-content:space-between}
+.wn-label{font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.08em}
+.wn-val{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--txt2)}
+
+/* ── PROGRESS BAR ── */
+.progress-wrap{margin-top:12px}
+.progress-label{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt3);margin-bottom:6px}
+.progress-track{height:6px;background:var(--ink3);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--sol2),var(--sol));transition:width 1s ease}
+
+/* ── FEATURE IMPORTANCE ── */
+.fi-list{display:flex;flex-direction:column;gap:8px}
+.fi-row{display:flex;align-items:center;gap:10px}
+.fi-name{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt2);width:130px;flex-shrink:0}
+.fi-track{flex:1;height:6px;background:var(--ink3);border-radius:3px;overflow:hidden}
+.fi-fill{height:100%;border-radius:3px;transition:width 1.2s cubic-bezier(0.16,1,0.3,1)}
+.fi-pct{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt3);width:36px;text-align:right}
+
+/* ── MAPE GAUGE ── */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:10px 0}
+.gauge-svg{width:200px;height:120px}
+.gauge-readout{text-align:center;margin-top:-8px}
+.gauge-val{font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:300}
+.gauge-label{font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.1em;margin-top:2px}
+.gauge-target{font-size:9px;color:var(--txt3);font-family:'JetBrains Mono',monospace;margin-top:4px}
+
+/* ── SCENARIO SLIDERS ── */
+.slider-section{background:var(--ink3);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.slider-title{font-size:11px;color:var(--txt2);font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px}
+.slider-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.slider-row:last-child{margin-bottom:0}
+.slider-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt3);width:100px;flex-shrink:0}
+input[type=range]{
+  flex:1;height:4px;border-radius:2px;outline:none;border:none;cursor:pointer;
+  -webkit-appearance:none;
+}
+input[type=range].sol-range{background:linear-gradient(90deg,var(--sol) var(--pct,50%),var(--ink4) var(--pct,50%))}
+input[type=range].vio-range{background:linear-gradient(90deg,var(--violet) var(--pct,50%),var(--ink4) var(--pct,50%))}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;cursor:pointer;
+  border:2px solid var(--ink2);
+}
+input[type=range].sol-range::-webkit-slider-thumb{background:var(--sol)}
+input[type=range].vio-range::-webkit-slider-thumb{background:var(--violet)}
+.slider-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt);width:40px;text-align:right;flex-shrink:0}
+
+/* ── RUNNING TOTAL ── */
+.running-total{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:20px;background:var(--ink3);border-radius:var(--r);margin-bottom:16px;
+}
+.rt-label{font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px}
+.rt-val{font-family:'JetBrains Mono',monospace;font-size:52px;font-weight:300;color:var(--sol);line-height:1}
+.rt-unit{font-size:14px;color:var(--txt2);font-family:'JetBrains Mono',monospace;margin-left:4px}
+.rt-cap{font-size:11px;color:var(--txt3);margin-top:6px;font-family:'JetBrains Mono',monospace}
+
+/* ── ERROR WATERFALL ── */
+.waterfall{display:flex;flex-direction:column;gap:10px}
+.wf-row{display:flex;align-items:center;gap:12px}
+.wf-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt2);width:120px;flex-shrink:0}
+.wf-track{flex:1;height:24px;background:var(--ink3);border-radius:4px;overflow:hidden;position:relative}
+.wf-bar{height:100%;border-radius:4px;display:flex;align-items:center;padding:0 10px;transition:width 1.2s cubic-bezier(0.16,1,0.3,1)}
+.wf-bar-txt{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:white;position:absolute;left:10px}
+.wf-pct{font-family:'JetBrains Mono',monospace;font-size:11px;width:48px;text-align:right;flex-shrink:0}
+.wf-improve{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green);width:56px;flex-shrink:0}
+
+/* ── SCATTER LEGEND ── */
+.scatter-legend{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
+.sl-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--txt3);font-family:'JetBrains Mono',monospace}
+.sl-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.section{animation:fadeUp 0.5s ease both}
+.section:nth-child(2){animation-delay:0.05s}
+.section:nth-child(3){animation-delay:0.1s}
+.section:nth-child(4){animation-delay:0.15s}
+.section:nth-child(5){animation-delay:0.2s}
+
+/* ── HIGHLIGHT ACTIVE SECTION ── */
+.section.highlighted{
+  border-radius:var(--r2);
+  outline:2px solid rgba(255,183,0,0.25);
+  outline-offset:4px;
+  transition:outline 0.4s;
+}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1100px){.kpi-strip{grid-template-columns:repeat(3,1fr)}.day-cards{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:900px){
+  aside{display:none}
+  .grid-2,.grid-12,.grid-21{grid-template-columns:1fr}
+  .kpi-strip{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:1fr}
+  .day-cards{grid-template-columns:repeat(3,1fr)}
+  .col-span-2{grid-column:span 1}
+  .col-span-3{grid-column:span 1}
+}
+
+/* ── PRINT ── */
+@media print{
+  aside,nav{display:none}
+  .kpi-strip{grid-template-columns:repeat(3,1fr)}
+  body{background:white;color:black}
+  .card,.metric,.day-card{background:white;border:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <div class="sun-icon">
+      <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="14" cy="14" r="6" fill="#ffb700"/>
+        <line x1="14" y1="2" x2="14" y2="6" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="14" y1="22" x2="14" y2="26" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="2" y1="14" x2="6" y2="14" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="22" y1="14" x2="26" y2="14" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="5.5" y1="5.5" x2="8.3" y2="8.3" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+        <line x1="19.7" y1="19.7" x2="22.5" y2="22.5" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+        <line x1="22.5" y1="5.5" x2="19.7" y2="8.3" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+        <line x1="8.3" y1="19.7" x2="5.5" y2="22.5" stroke="#ffb700" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+      </svg>
+    </div>
+    <div>
+      SURYA FORECAST
+      <span class="brand-sub">JRP-IND-01 · Fitpack Textiles</span>
+    </div>
+  </div>
+  <div class="nav-center">
+    <div class="pulse"></div>
+    26.7664°N &nbsp;75.8326°E &nbsp;· &nbsp;Jaipur, Rajasthan
+  </div>
+  <div class="nav-right">
+    <div id="liveClock">--:--:-- IST</div>
+    <div class="badge-online">System Online</div>
+  </div>
+</nav>
+
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside>
+  <div class="sidebar-label">Pipeline</div>
+  <div class="step-nav">
+    <button class="step-btn active" onclick="scrollTo('s1',this)">
+      <div class="step-dot s1-dot">S1</div>
+      <div class="step-info">
+        <span class="step-name">Physics</span>
+        <span class="step-desc">pvlib baseline</span>
+      </div>
+    </button>
+    <button class="step-btn" onclick="scrollTo('s2',this)">
+      <div class="step-dot s2-dot">S2</div>
+      <div class="step-info">
+        <span class="step-name">Live Feed</span>
+        <span class="step-desc">Open-Meteo</span>
+      </div>
+    </button>
+    <button class="step-btn" onclick="scrollTo('s3',this)">
+      <div class="step-dot s3-dot">S3</div>
+      <div class="step-info">
+        <span class="step-name">XGBoost</span>
+        <span class="step-desc">ML correction</span>
+      </div>
+    </button>
+  </div>
+  <div class="sidebar-divider"></div>
+  <div class="sidebar-meta">
+    <div class="meta-row">
+      <span class="meta-label">Capacity</span>
+      <span class="meta-val">120 kW</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">INV 1 / INV 2</span>
+      <span class="meta-val">20 / 100 kW</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">Tilt / Azimuth</span>
+      <span class="meta-val">15° / 180°</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">Data window</span>
+      <span class="meta-val">06:00–15:00 IST</span>
+    </div>
+  </div>
+  <div class="sidebar-divider"></div>
+  <div class="api-indicator" id="apiIndicator">
+    <div class="api-row">
+      <div class="api-dot live" id="apiDot"></div>
+      <span id="apiLabel">Open-Meteo live</span>
+    </div>
+    <div id="apiTime" style="margin-top:4px"></div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main>
+
+  <!-- KPI STRIP -->
+  <div class="kpi-strip">
+    <div class="kpi k1">
+      <div class="kpi-label">Today forecast (ML)</div>
+      <div class="kpi-val" id="kpiFC" style="color:var(--violet)">—</div>
+      <div class="kpi-unit">kWh</div>
+      <div class="kpi-delta delta-up" id="kpiFC2"></div>
+    </div>
+    <div class="kpi k2">
+      <div class="kpi-label">Physics estimate</div>
+      <div class="kpi-val" id="kpiPhys" style="color:var(--sol)">—</div>
+      <div class="kpi-unit">kWh</div>
+      <div class="kpi-delta delta-n" id="kpiPhys2"></div>
+    </div>
+    <div class="kpi k3">
+      <div class="kpi-label">ML correction</div>
+      <div class="kpi-val" id="kpiCorr" style="color:var(--violet)">—</div>
+      <div class="kpi-unit">% adjustment</div>
+    </div>
+    <div class="kpi k4">
+      <div class="kpi-label">7-day MAPE</div>
+      <div class="kpi-val" id="kpiMape" style="color:var(--green)">12.4%</div>
+      <div class="kpi-unit">Target &lt; 15%</div>
+      <div class="kpi-delta delta-up">↓ 2.1% vs last week</div>
+    </div>
+    <div class="kpi k5">
+      <div class="kpi-label">Capacity factor</div>
+      <div class="kpi-val" id="kpiCF" style="color:var(--blue)">—</div>
+      <div class="kpi-unit">today</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ STEP 1 ══════════════════════════════ -->
+  <div class="section" id="s1">
+    <div class="section-head">
+      <div class="section-stripe s1-stripe"></div>
+      <div class="section-title-wrap">
+        <div class="section-title">Step 1 — Physics Baseline</div>
+        <div class="section-subtitle">pvlib model · Jaipur 2022 dataset · calibration & validation</div>
+      </div>
+      <span class="section-badge s1-badge">Calibrated</span>
+    </div>
+
+    <div class="grid-2">
+      <!-- Panel 1.1 Monthly -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Monthly generation 2022</span>
+          <span class="card-tag tag-teal">kWh avg/day</span>
+        </div>
+        <div class="chart-wrap" style="height:200px"><canvas id="monthlyChart"></canvas></div>
+      </div>
+      <!-- Panel 1.4 Diurnal -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Diurnal profile by season</span>
+          <span class="card-tag tag-teal">06:00–15:00 IST</span>
+        </div>
+        <div class="chart-wrap" style="height:200px"><canvas id="diurnalChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-12">
+      <!-- Panel 1.3 Metrics -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Model accuracy metrics</span>
+          <span class="card-tag tag-teal">2022 calibration</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-name">MBE</div>
+            <div class="metric-val good">+1.4%</div>
+            <div class="metric-sub">bias &lt; ±2% ✓</div>
+          </div>
+          <div class="metric">
+            <div class="metric-name">RMSE</div>
+            <div class="metric-val warn">7.3 kW</div>
+            <div class="metric-sub">6.1% of capacity</div>
+          </div>
+          <div class="metric">
+            <div class="metric-name">MAE</div>
+            <div class="metric-val" style="color:var(--blue)">5.1 kW</div>
+            <div class="metric-sub">30-min intervals</div>
+          </div>
+          <div class="metric">
+            <div class="metric-name">R²</div>
+            <div class="metric-val good">0.94</div>
+            <div class="metric-sub">fit quality</div>
+          </div>
+        </div>
+      </div>
+      <!-- Panel 1.2 Scatter -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Modelled vs actual output</span>
+          <span class="card-tag tag-teal">200 sample points</span>
+        </div>
+        <div class="chart-wrap" style="height:200px"><canvas id="scatterChart"></canvas></div>
+        <div class="scatter-legend">
+          <div class="sl-item"><div class="sl-dot" style="background:#3b9eff"></div> Morning</div>
+          <div class="sl-item"><div class="sl-dot" style="background:#ffb700"></div> Midday</div>
+          <div class="sl-item"><div class="sl-dot" style="background:#ff6b35"></div> Afternoon</div>
+          <div class="sl-item"><div class="sl-dot" style="background:rgba(255,255,255,0.2)"></div> R² = 0.94</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ STEP 2 ══════════════════════════════ -->
+  <div class="section" id="s2">
+    <div class="section-head">
+      <div class="section-stripe s2-stripe"></div>
+      <div class="section-title-wrap">
+        <div class="section-title">Step 2 — Live Weather Feed</div>
+        <div class="section-subtitle">Open-Meteo API · free · no key · 7-day forecast</div>
+      </div>
+      <span class="section-badge s2-badge" id="s2Badge">Loading…</span>
+    </div>
+
+    <!-- Day cards -->
+    <div class="day-cards" id="dayCards">
+      <div class="day-card" style="opacity:0.4"><div class="dc-day">---</div><div class="dc-icon">—</div><div class="dc-temp">--°C</div><div class="dc-cloud">--%</div><div class="dc-kwh">-- kWh</div></div>
+    </div>
+
+    <div class="grid-12">
+      <!-- Live weather -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Current conditions</span>
+          <span class="card-tag tag-sol">Live</span>
+        </div>
+        <div class="weather-now">
+          <div>
+            <div class="rt-label">TEMPERATURE</div>
+            <div class="wn-temp" id="wTemp">--°C</div>
+            <div class="wn-desc" id="wDesc">Fetching data…</div>
+          </div>
+          <div class="wn-stats">
+            <div class="wn-row"><span class="wn-label">Humidity</span><span class="wn-val" id="wHum">--%</span></div>
+            <div class="wn-row"><span class="wn-label">Wind</span><span class="wn-val" id="wWind">-- km/h</span></div>
+            <div class="wn-row"><span class="wn-label">Cloud cover</span><span class="wn-val" id="wCloud">--%</span></div>
+            <div class="wn-row"><span class="wn-label">GHI now</span><span class="wn-val" id="wGHI">-- W/m²</span></div>
+          </div>
+        </div>
+      </div>
+      <!-- Today's irradiance chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Today's irradiance</span>
+          <span class="card-tag tag-sol">GHI · DNI · DHI</span>
+        </div>
+        <div class="chart-wrap" style="height:200px"><canvas id="irradianceChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Today's generation -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Today's generation estimate (physics model on live data)</span>
+        <span class="card-tag tag-sol">Step 2 output</span>
+      </div>
+      <div class="grid-21">
+        <div>
+          <div class="chart-wrap" style="height:160px"><canvas id="todayGenChart"></canvas></div>
+        </div>
+        <div>
+          <div class="running-total">
+            <div class="rt-label">Generated so far today</div>
+            <div><span class="rt-val" id="rtVal">--</span><span class="rt-unit">kWh</span></div>
+            <div class="rt-cap" id="rtCap"></div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-label">
+              <span id="progLabel">0 kWh</span>
+              <span id="progTarget">of -- kWh</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ STEP 3 ══════════════════════════════ -->
+  <div class="section" id="s3">
+    <div class="section-head">
+      <div class="section-stripe s3-stripe"></div>
+      <div class="section-title-wrap">
+        <div class="section-title">Step 3 — XGBoost ML Correction</div>
+        <div class="section-subtitle">Residual correction · P10–P90 uncertainty · MAPE &lt; 15%</div>
+      </div>
+      <span class="section-badge s3-badge">Active</span>
+    </div>
+
+    <!-- Scenario sliders -->
+    <div class="slider-section">
+      <div class="slider-title">Scenario Controls — adjust to update forecasts in real time</div>
+      <div class="slider-row">
+        <span class="slider-label">Cloud cover</span>
+        <input type="range" id="cloudSlider" class="sol-range" min="0" max="100" value="25" oninput="updateSliders()">
+        <span class="slider-val" id="cloudVal">25%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">Temperature</span>
+        <input type="range" id="tempSlider" class="vio-range" min="20" max="45" value="32" oninput="updateSliders()">
+        <span class="slider-val" id="tempVal">32°C</span>
+      </div>
+    </div>
+
+    <!-- 48h forecast -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">48-hour forecast comparison</span>
+        <span class="card-tag tag-vio">Physics · XGBoost · Persistence · P10–P90</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="forecastChart"></canvas></div>
+    </div>
+
+    <div class="grid-3">
+      <!-- Error waterfall -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">MAPE reduction</span>
+          <span class="card-tag tag-vio">3-step improvement</span>
+        </div>
+        <div class="waterfall">
+          <div class="wf-row">
+            <span class="wf-label">Persistence</span>
+            <div class="wf-track">
+              <div class="wf-bar" style="width:80%;background:rgba(255,77,106,0.7);position:relative">
+                <span class="wf-bar-txt">32.1%</span>
+              </div>
+            </div>
+            <span class="wf-pct bad">32.1%</span>
+            <span class="wf-improve"></span>
+          </div>
+          <div class="wf-row">
+            <span class="wf-label">Physics (S2)</span>
+            <div class="wf-track">
+              <div class="wf-bar" style="width:50%;background:rgba(255,183,0,0.7);position:relative">
+                <span class="wf-bar-txt">19.8%</span>
+              </div>
+            </div>
+            <span class="wf-pct warn">19.8%</span>
+            <span class="wf-improve">−38%</span>
+          </div>
+          <div class="wf-row">
+            <span class="wf-label">XGBoost (S3)</span>
+            <div class="wf-track">
+              <div class="wf-bar" id="xgBoostBar" style="width:31%;background:rgba(34,211,107,0.7);position:relative">
+                <span class="wf-bar-txt" id="xgBoostBarTxt">12.4%</span>
+              </div>
+            </div>
+            <span class="wf-pct good" id="xgBoostPct">12.4%</span>
+            <span class="wf-improve good">−37%</span>
+          </div>
+        </div>
+        <!-- MAPE gauge -->
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 120" id="gaugeSvg">
+            <defs>
+              <linearGradient id="gArc" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#22d36b"/>
+                <stop offset="45%" stop-color="#ffb700"/>
+                <stop offset="100%" stop-color="#ff4d6a"/>
+              </linearGradient>
+            </defs>
+            <!-- Track -->
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10" stroke-linecap="round"/>
+            <!-- Gradient arc -->
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gArc)" stroke-width="10" stroke-linecap="round" opacity="0.4"/>
+            <!-- Green zone -->
+            <path d="M 20 100 A 80 80 0 0 1 86 22" fill="none" stroke="#22d36b" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+            <!-- Target tick at 15% -->
+            <line x1="103" y1="22" x2="103" y2="35" stroke="#ffb700" stroke-width="2" stroke-linecap="round"/>
+            <text x="103" y="46" text-anchor="middle" fill="#ffb700" font-family="JetBrains Mono,monospace" font-size="9">15%</text>
+            <!-- Needle -->
+            <g id="gaugeNeedle">
+              <line x1="100" y1="100" x2="100" y2="28" stroke="white" stroke-width="2" stroke-linecap="round" transform="rotate(-47,100,100)"/>
+              <circle cx="100" cy="100" r="5" fill="white"/>
+            </g>
+          </svg>
+          <div class="gauge-readout">
+            <div class="gauge-val good" id="gaugeVal">12.4%</div>
+            <div class="gauge-label">7-day MAPE</div>
+            <div class="gauge-target">Target: &lt; 15% ✓</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature importance -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Feature importance</span>
+          <span class="card-tag tag-vio">XGBoost model</span>
+        </div>
+        <div class="fi-list">
+          <div class="fi-row"><span class="fi-name">GHI forecast</span><div class="fi-track"><div class="fi-fill" style="width:31%;background:var(--sol)"></div></div><span class="fi-pct">0.31</span></div>
+          <div class="fi-row"><span class="fi-name">Cloud cover</span><div class="fi-track"><div class="fi-fill" style="width:22%;background:var(--sol)"></div></div><span class="fi-pct">0.22</span></div>
+          <div class="fi-row"><span class="fi-name">Hour of day</span><div class="fi-track"><div class="fi-fill" style="width:14%;background:var(--teal)"></div></div><span class="fi-pct">0.14</span></div>
+          <div class="fi-row"><span class="fi-name">Temperature</span><div class="fi-track"><div class="fi-fill" style="width:11%;background:var(--sol2)"></div></div><span class="fi-pct">0.11</span></div>
+          <div class="fi-row"><span class="fi-name">Day of year</span><div class="fi-track"><div class="fi-fill" style="width:9%;background:var(--teal)"></div></div><span class="fi-pct">0.09</span></div>
+          <div class="fi-row"><span class="fi-name">Humidity</span><div class="fi-track"><div class="fi-fill" style="width:6%;background:var(--sol)"></div></div><span class="fi-pct">0.06</span></div>
+          <div class="fi-row"><span class="fi-name">Wind speed</span><div class="fi-track"><div class="fi-fill" style="width:4%;background:var(--sol)"></div></div><span class="fi-pct">0.04</span></div>
+          <div class="fi-row"><span class="fi-name">Lag-1 day gen.</span><div class="fi-track"><div class="fi-fill" style="width:3%;background:var(--violet)"></div></div><span class="fi-pct">0.03</span></div>
+        </div>
+      </div>
+
+      <!-- Cloud vs error scatter -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Error by cloud cover</span>
+          <span class="card-tag tag-vio">confusion analysis</span>
+        </div>
+        <div class="chart-wrap" style="height:200px"><canvas id="confusionChart"></canvas></div>
+        <div class="scatter-legend" style="margin-top:8px">
+          <div class="sl-item"><div class="sl-dot" style="background:var(--green)"></div>&lt; 15% APE</div>
+          <div class="sl-item"><div class="sl-dot" style="background:var(--sol)"></div>15–25%</div>
+          <div class="sl-item"><div class="sl-dot" style="background:var(--red)"></div>&gt; 25%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// ────────────────────────────────────────────────────────────────────────────
+// DATA SIMULATION ENGINE
+// ────────────────────────────────────────────────────────────────────────────
+const LAT=26.7664,LON=75.8326,CAP=120;
+const NOW=new Date();
+const DOY=Math.floor((NOW-(new Date(NOW.getFullYear(),0,0)))/86400000);
+const HOUR_IST=NOW.getUTCHours()+5+(NOW.getUTCMinutes()>=30?1:0);
+
+function seededRand(seed){let x=Math.sin(seed)*10000;return x-Math.floor(x)}
+function gaussRand(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+
+// Solar geometry for Jaipur
+function solarZenith(h,doy){
+  const dec=23.45*Math.sin(Math.PI*(284+doy)/182.5)*Math.PI/180;
+  const ha=(h-12)*15*Math.PI/180;
+  const lat=LAT*Math.PI/180;
+  return Math.acos(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha));
+}
+function sinElev(h,doy){return Math.cos(solarZenith(h,doy))}
+
+// Seasonal GHI peak by month (Jaipur)
+const SEASONAL_GHI=[550,620,700,750,820,710,540,510,570,680,620,530];
+const SEASONAL_KWH=[420,490,560,610,680,540,380,360,430,550,490,400];
+const SEASON_NAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SEASON_COLORS=['#3b9eff','#3b9eff','#22d36b','#22d36b','#ffb700','#ffb700','#3b9eff','#3b9eff','#3b9eff','#22d36b','#3b9eff','#3b9eff'];
+
+function physicsModel(ghi,temp){
+  if(ghi<10) return 0;
+  const poa=ghi*1.05;
+  const cellT=temp+(45-20)/800*poa;
+  const dc=CAP*(poa/1000)*(1-0.004*(cellT-25));
+  return Math.max(0,dc*0.96*0.86);
+}
+function xgboostCorrection(ghi,temp,hum,cloud,h,doy){
+  const tp=(temp>35)?-(temp-35)*0.008:0;
+  const cp=-cloud*0.003;
+  const he=(hum>70)?-(hum-70)*0.001:0;
+  const sb=0.02*Math.sin(2*Math.PI*doy/365);
+  return tp+cp+he+sb;
+}
+
+// Generate diurnal profile for a season
+function genDiurnal(doy,ghiPeak){
+  const hrs=[];const vals=[];
+  for(let h=6;h<=15;h+=0.5){
+    hrs.push(h);
+    const elev=Math.max(0,sinElev(h,doy));
+    const ghi=ghiPeak*elev*elev*(1+0.1*gaussRand()*0.3);
+    vals.push(Math.max(0,physicsModel(Math.max(0,ghi),32)));
+  }
+  return{hrs,vals};
+}
+
+// MONTHLY DATA
+const monthlyData=SEASONAL_KWH.map((v,i)=>({
+  label:SEASON_NAMES[i],value:v+(gaussRand()*20),
+  color:SEASON_COLORS[i],gap:i===11
+}));
+
+// 48h forecast data
+function gen48h(cloud,temp){
+  const labels=[],phys=[],corrected=[],persist=[],p10=[],p90=[];
+  for(let i=0;i<48;i++){
+    const h=6+((i*0.5)%24);
+    const d=DOY+(i>=24?1:0);
+    const isDay=h>=6&&h<=15;
+    const elev=Math.max(0,sinElev(h,d));
+    const ghi=isDay?Math.max(0,(700-cloud*4)*elev*elev*(0.9+seededRand(i)*0.2)):0;
+    const pModel=physicsModel(ghi,temp);
+    const corr=xgboostCorrection(ghi,temp,60,cloud,h,d);
+    const corModel=Math.max(0,pModel*(1+corr));
+    const noise=isDay?gaussRand()*4:0;
+    const persistVal=isDay?Math.max(0,physicsModel(ghi*0.85,temp+2)*(1+gaussRand()*0.1)):0;
+    const spread=isDay?corModel*0.12:0;
+    labels.push(i===24?'NOW':h%1===0?`${Math.floor(h).toString().padStart(2,'0')}:00`:'');
+    phys.push(pModel);corrected.push(corModel+noise);persist.push(persistVal);
+    p10.push(Math.max(0,corModel-spread));p90.push(corModel+spread);
+  }
+  return{labels,phys,corrected,persist,p10,p90};
+}
+
+// TODAY data
+function genTodayData(weatherData){
+  const ghi=[],dni=[],dhi=[],gen=[];
+  const hours=[];
+  for(let h=6;h<=15;h+=0.5){
+    hours.push(h);
+    const label=`${Math.floor(h).toString().padStart(2,'0')}:${h%1===0?'00':'30'}`;
+    const elev=Math.max(0,sinElev(h,DOY));
+    const ghiV=weatherData?weatherData.ghi[Math.floor((h-6)*2)]||0:(550*elev*elev);
+    const dniV=ghiV*0.7;const dhiV=ghiV*0.15;
+    ghi.push(ghiV);dni.push(dniV);dhi.push(dhiV);
+    gen.push(Math.max(0,physicsModel(ghiV,weatherData?weatherData.temp:32)));
+  }
+  // running total up to now
+  const nowH=Math.min(15,Math.max(6,HOUR_IST+(NOW.getMinutes()/60)));
+  const idx=Math.floor((nowH-6)*2);
+  const rt=gen.slice(0,idx).reduce((a,b)=>a+b*0.5,0);
+  const total=gen.reduce((a,b)=>a+b*0.5,0);
+  return{hours,ghi,dni,dhi,gen,rt:rt.toFixed(1),total:total.toFixed(1),idx};
+}
+
+// SCATTER DATA (200 points, simulated modelled vs actual)
+function genScatter(){
+  const pts=[];
+  for(let i=0;i<200;i++){
+    const seed=i*7+13;
+    const doy_=Math.floor(seededRand(seed)*330)+1;
+    const h_=6+seededRand(seed*3)*9;
+    const elev_=Math.max(0,sinElev(h_,doy_));
+    const ghi_=700*elev_*elev_;
+    const model=physicsModel(ghi_,30+seededRand(seed*5)*15);
+    const noise=(0.9+seededRand(seed*11)*0.25);
+    const actual=model*noise;
+    const tod=h_<9?'morning':h_<12?'midday':'afternoon';
+    pts.push({x:model,y:actual,tod});
+  }
+  return pts;
+}
+
+// CONFUSION DATA (cloud vs APE)
+function genConfusion(){
+  const pts=[];
+  for(let i=0;i<120;i++){
+    const cloud=seededRand(i*17)*100;
+    const base=3+cloud*0.18;
+    const ape=Math.max(0,base+gaussRand()*6);
+    pts.push({x:cloud,y:Math.min(60,ape)});
+  }
+  return pts;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// OPEN-METEO API
+// ────────────────────────────────────────────────────────────────────────────
+let weatherData=null;
+const chartRefs={};
+
+async function fetchWeather(){
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=shortwave_radiation,direct_radiation,diffuse_radiation,temperature_2m,windspeed_10m,relativehumidity_2m,cloudcover&daily=sunrise,sunset,temperature_2m_max,precipitation_sum&timezone=Asia%2FKolkata&forecast_days=7`;
+  try{
+    const r=await fetch(url);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    weatherData=parseWeather(d);
+    document.getElementById('apiDot').className='api-dot live';
+    document.getElementById('apiLabel').textContent='Open-Meteo live';
+    document.getElementById('apiTime').textContent='Updated: '+new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+    document.getElementById('s2Badge').textContent='Live data';
+    document.getElementById('s2Badge').className='section-badge s2-badge';
+  }catch(e){
+    console.warn('Open-Meteo fallback:',e.message);
+    weatherData=simulateWeather();
+    document.getElementById('apiDot').className='api-dot sim';
+    document.getElementById('apiLabel').textContent='Simulated data';
+    document.getElementById('apiTime').textContent='API fallback active';
+    document.getElementById('s2Badge').textContent='Simulated';
+  }
+  renderAll();
+}
+
+function parseWeather(d){
+  const now=new Date();
+  const todayStr=now.toISOString().split('T')[0];
+  const todayIdx=d.hourly.time.findIndex(t=>t.startsWith(todayStr));
+  const ghi=[],temp=[],wind=[],hum=[],cloud=[];
+  for(let i=0;i<18;i++){
+    const idx=(todayIdx||0)+i;
+    ghi.push(d.hourly.shortwave_radiation[idx]||0);
+    temp.push(d.hourly.temperature_2m[idx]||28);
+    wind.push(d.hourly.windspeed_10m[idx]||12);
+    hum.push(d.hourly.relativehumidity_2m[idx]||55);
+    cloud.push(d.hourly.cloudcover[idx]||20);
+  }
+  const dailyKWH=d.daily?(d.daily.temperature_2m_max||[]).map((t,i)=>{
+    const rain=d.daily.precipitation_sum[i]||0;
+    return Math.max(0,(560-rain*15-Math.max(0,t-40)*8)*(0.9+Math.random()*0.2));
+  }):Array(7).fill(520);
+  const curHIdx=(todayIdx||0)+(HOUR_IST-6);
+  return{
+    ghi,temp,wind,hum,cloud,dailyKWH,
+    curTemp:d.hourly.temperature_2m[curHIdx]||30,
+    curHum:d.hourly.relativehumidity_2m[curHIdx]||55,
+    curWind:d.hourly.windspeed_10m[curHIdx]||12,
+    curCloud:d.hourly.cloudcover[curHIdx]||20,
+    curGHI:d.hourly.shortwave_radiation[curHIdx]||400,
+    daily:d.daily,raw:d
+  };
+}
+
+function simulateWeather(){
+  const ghiPeak=SEASONAL_GHI[NOW.getMonth()];
+  const ghi=[],temp=[],wind=[],hum=[],cloud=[];
+  for(let h=0;h<18;h++){
+    const elev=Math.max(0,sinElev(h+6,DOY));
+    ghi.push(ghiPeak*elev*elev*(0.85+seededRand(h*7)*0.3));
+    temp.push(28+elev*12+gaussRand()*2);
+    wind.push(8+Math.random()*15);
+    hum.push(45+Math.random()*30);
+    cloud.push(10+Math.random()*30);
+  }
+  const dailyKWH=Array.from({length:7},(_,i)=>SEASONAL_KWH[(NOW.getMonth()+i)%12]*(0.9+Math.random()*0.2));
+  const curI=HOUR_IST-6;
+  return{ghi,temp,wind,hum,cloud,dailyKWH,
+    curTemp:temp[curI]||30,curHum:hum[curI]||55,curWind:wind[curI]||12,
+    curCloud:cloud[curI]||25,curGHI:ghi[curI]||400
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// CHART DEFAULTS
+// ────────────────────────────────────────────────────────────────────────────
+Chart.defaults.color='#4a5568';
+Chart.defaults.borderColor='rgba(255,255,255,0.05)';
+Chart.defaults.font.family="'JetBrains Mono', monospace";
+Chart.defaults.font.size=10;
+
+const CHART_OPT={
+  responsive:true,maintainAspectRatio:false,
+  animation:{duration:900,easing:'easeInOutQuart'},
+  plugins:{legend:{display:false},tooltip:{
+    backgroundColor:'rgba(20,25,39,0.95)',
+    borderColor:'rgba(255,255,255,0.1)',borderWidth:1,
+    titleColor:'#f0f4ff',bodyColor:'#8892aa',
+    padding:10,cornerRadius:8,
+    titleFont:{family:"'JetBrains Mono',monospace",size:11},
+    bodyFont:{family:"'JetBrains Mono',monospace",size:10},
+  }},
+  scales:{
+    x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4a5568',maxRotation:0}},
+    y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4a5568'}}
+  }
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// RENDER CHARTS
+// ────────────────────────────────────────────────────────────────────────────
+function renderAll(){
+  renderMonthly();
+  renderDiurnal();
+  renderScatter();
+  renderIrradiance();
+  renderTodayGen();
+  renderForecast();
+  renderConfusion();
+  updateKPIs();
+  updateWeatherWidget();
+  renderDayCards();
+}
+
+function renderMonthly(){
+  const ctx=document.getElementById('monthlyChart');
+  if(chartRefs.monthly)chartRefs.monthly.destroy();
+  chartRefs.monthly=new Chart(ctx,{type:'bar',data:{
+    labels:SEASON_NAMES,
+    datasets:[{
+      data:monthlyData.map(d=>d.gap?null:d.value),
+      backgroundColor:monthlyData.map((d,i)=>d.gap?'rgba(255,255,255,0.05)':`${SEASON_COLORS[i]}44`),
+      borderColor:SEASON_COLORS,
+      borderWidth:1.5,borderRadius:4,borderSkipped:false,
+    },{
+      data:monthlyData.map(d=>d.gap?180:null),
+      backgroundColor:'repeating-linear-gradient(-45deg,rgba(255,77,106,0.1),rgba(255,77,106,0.1) 4px,transparent 4px,transparent 8px)',
+      borderColor:'rgba(255,77,106,0.3)',borderWidth:1,borderRadius:4,borderSkipped:false,
+      label:'Data gap'
+    }]
+  },options:{...CHART_OPT,plugins:{...CHART_OPT.plugins,
+    tooltip:{...CHART_OPT.plugins.tooltip,callbacks:{
+      label:ctx=>ctx.dataIndex===11?'December — plant malfunction':`Avg daily: ${ctx.parsed.y.toFixed(0)} kWh`
+    }}
+  }}});
+}
+
+function renderDiurnal(){
+  const ctx=document.getElementById('diurnalChart');
+  if(chartRefs.diurnal)chartRefs.diurnal.destroy();
+  const d1=genDiurnal(90,820);  // Summer (Apr)
+  const d2=genDiurnal(200,540); // Monsoon (Jul)
+  const d3=genDiurnal(355,530); // Winter (Dec)
+  const d4=genDiurnal(270,680); // Autumn (Oct)
+  const labels=d1.hrs.map(h=>`${Math.floor(h).toString().padStart(2,'0')}:${h%1===0?'00':'30'}`);
+  chartRefs.diurnal=new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:'Summer',data:d1.vals,borderColor:'#ffb700',borderWidth:2,fill:true,backgroundColor:'rgba(255,183,0,0.08)',tension:0.4,pointRadius:0},
+    {label:'Monsoon',data:d2.vals,borderColor:'#3b9eff',borderWidth:1.5,fill:false,tension:0.4,pointRadius:0,borderDash:[4,3]},
+    {label:'Winter',data:d3.vals,borderColor:'#00d4c8',borderWidth:1.5,fill:false,tension:0.4,pointRadius:0,borderDash:[2,3]},
+    {label:'Autumn',data:d4.vals,borderColor:'#22d36b',borderWidth:1.5,fill:false,tension:0.4,pointRadius:0},
+  ]},options:{...CHART_OPT,plugins:{...CHART_OPT.plugins,legend:{display:true,position:'bottom',
+    labels:{color:'#4a5568',boxWidth:24,boxHeight:2,padding:12,font:{size:9,family:"'JetBrains Mono',monospace"}}
+  }}}});
+}
+
+function renderScatter(){
+  const ctx=document.getElementById('scatterChart');
+  if(chartRefs.scatter)chartRefs.scatter.destroy();
+  const pts=genScatter();
+  const colorMap={'morning':'rgba(59,158,255,0.7)','midday':'rgba(255,183,0,0.8)','afternoon':'rgba(255,107,53,0.7)'};
+  chartRefs.scatter=new Chart(ctx,{type:'scatter',data:{datasets:[
+    {label:'Points',data:pts.map(p=>({x:p.x,y:p.y})),
+     backgroundColor:pts.map(p=>colorMap[p.tod]),
+     pointRadius:3,pointHoverRadius:5},
+    {label:'y=x',data:[{x:0,y:0},{x:120,y:120}],
+     type:'line',borderColor:'rgba(255,255,255,0.2)',borderWidth:1.5,
+     borderDash:[5,5],pointRadius:0,fill:false},
+  ]},options:{...CHART_OPT,scales:{
+    x:{...CHART_OPT.scales.x,title:{display:true,text:'Modelled (kW)',color:'#4a5568',font:{size:9}},min:0,max:120},
+    y:{...CHART_OPT.scales.y,title:{display:true,text:'Actual (kW)',color:'#4a5568',font:{size:9}},min:0,max:130},
+  }}});
+}
+
+function renderIrradiance(){
+  const ctx=document.getElementById('irradianceChart');
+  if(chartRefs.irradiance)chartRefs.irradiance.destroy();
+  const td=genTodayData(weatherData);
+  const labels=td.hours.map(h=>`${Math.floor(h).toString().padStart(2,'0')}:${h%1===0?'00':'30'}`);
+  const nowIdx=td.idx;
+  chartRefs.irradiance=new Chart(ctx,{type:'line',data:{labels,datasets:[
+    {label:'GHI',data:td.ghi,borderColor:'#ffb700',borderWidth:2,fill:true,backgroundColor:'rgba(255,183,0,0.1)',tension:0.4,pointRadius:0},
+    {label:'DNI',data:td.dni,borderColor:'#ff8c00',borderWidth:1.5,fill:true,backgroundColor:'rgba(255,140,0,0.05)',tension:0.4,pointRadius:0},
+    {label:'DHI',data:td.dhi,borderColor:'#00d4c8',borderWidth:1.5,fill:true,backgroundColor:'rgba(0,212,200,0.07)',tension:0.4,pointRadius:0},
+  ]},options:{...CHART_OPT,plugins:{...CHART_OPT.plugins,legend:{display:true,position:'bottom',
+    labels:{color:'#4a5568',boxWidth:24,boxHeight:2,padding:12,font:{size:9,family:"'JetBrains Mono',monospace"}}
+  }},scales:{
+    x:{...CHART_OPT.scales.x,ticks:{...CHART_OPT.scales.x.ticks,maxTicksLimit:6}},
+    y:{...CHART_OPT.scales.y,title:{display:true,text:'W/m²',color:'#4a5568',font:{size:9}}}
+  }}});
+}
+
+function renderTodayGen(){
+  const ctx=document.getElementById('todayGenChart');
+  if(chartRefs.todayGen)chartRefs.todayGen.destroy();
+  const td=genTodayData(weatherData);
+  const labels=td.hours.map(h=>`${Math.floor(h).toString().padStart(2,'0')}:${h%1===0?'00':'30'}`);
+  const bgColors=td.gen.map((_,i)=>i<td.idx?'rgba(255,183,0,0.6)':'rgba(255,183,0,0.2)');
+  chartRefs.todayGen=new Chart(ctx,{type:'bar',data:{labels,datasets:[{
+    data:td.gen,backgroundColor:bgColors,borderColor:'rgba(255,183,0,0.8)',borderWidth:1,borderRadius:2,
+  }]},options:{...CHART_OPT,scales:{
+    x:{...CHART_OPT.scales.x,ticks:{...CHART_OPT.scales.x.ticks,maxTicksLimit:5}},
+    y:{...CHART_OPT.scales.y,title:{display:true,text:'kW',color:'#4a5568',font:{size:9}},min:0,max:CAP*1.1}
+  }}});
+  // Update running total
+  document.getElementById('rtVal').textContent=td.rt;
+  document.getElementById('rtCap').textContent=`of estimated ${td.total} kWh total today`;
+  const pct=Math.min(100,(td.rt/td.total*100)).toFixed(0);
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progLabel').textContent=`${td.rt} kWh`;
+  document.getElementById('progTarget').textContent=`of ${td.total} kWh`;
+}
+
+function renderForecast(){
+  const ctx=document.getElementById('forecastChart');
+  if(chartRefs.forecast)chartRefs.forecast.destroy();
+  const cloud=parseInt(document.getElementById('cloudSlider').value);
+  const temp=parseInt(document.getElementById('tempSlider').value);
+  const fc=gen48h(cloud,temp);
+  chartRefs.forecast=new Chart(ctx,{type:'line',data:{labels:fc.labels,datasets:[
+    {label:'P10–P90',data:fc.p90,fill:'-1',backgroundColor:'rgba(157,111,255,0.1)',borderWidth:0,tension:0.4,pointRadius:0},
+    {label:'P10',data:fc.p10,fill:false,borderColor:'transparent',borderWidth:0,tension:0.4,pointRadius:0},
+    {label:'Persistence',data:fc.persist,borderColor:'rgba(148,163,184,0.4)',borderWidth:1.5,borderDash:[4,4],fill:false,tension:0.4,pointRadius:0},
+    {label:'Physics model',data:fc.phys,borderColor:'rgba(255,183,0,0.7)',borderWidth:1.5,fill:false,tension:0.4,pointRadius:0},
+    {label:'XGBoost corrected',data:fc.corrected,borderColor:'#9d6fff',borderWidth:2.5,fill:false,tension:0.4,pointRadius:0},
+  ]},options:{...CHART_OPT,plugins:{...CHART_OPT.plugins,legend:{display:true,position:'bottom',
+    labels:{color:'#4a5568',boxWidth:24,boxHeight:2,padding:12,filter:i=>i.datasetIndex>=2,
+      font:{size:9,family:"'JetBrains Mono',monospace"}}
+  }},scales:{
+    x:{...CHART_OPT.scales.x,ticks:{...CHART_OPT.scales.x.ticks,maxTicksLimit:12}},
+    y:{...CHART_OPT.scales.y,title:{display:true,text:'kW',color:'#4a5568',font:{size:9}},min:0}
+  }}});
+}
+
+function renderConfusion(){
+  const ctx=document.getElementById('confusionChart');
+  if(chartRefs.confusion)chartRefs.confusion.destroy();
+  const pts=genConfusion();
+  chartRefs.confusion=new Chart(ctx,{type:'scatter',data:{datasets:[
+    {label:'APE',data:pts.map(p=>({x:p.x,y:p.y})),
+     backgroundColor:pts.map(p=>p.y<15?'rgba(34,211,107,0.6)':p.y<25?'rgba(255,183,0,0.6)':'rgba(255,77,106,0.6)'),
+     pointRadius:3.5,pointHoverRadius:5},
+    {label:'Target 15%',data:[{x:0,y:15},{x:100,y:15}],
+     type:'line',borderColor:'rgba(255,183,0,0.5)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false},
+  ]},options:{...CHART_OPT,scales:{
+    x:{...CHART_OPT.scales.x,title:{display:true,text:'Cloud cover (%)',color:'#4a5568',font:{size:9}},min:0,max:100},
+    y:{...CHART_OPT.scales.y,title:{display:true,text:'APE (%)',color:'#4a5568',font:{size:9}},min:0,max:55},
+  }}});
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// KPIs + WIDGETS
+// ────────────────────────────────────────────────────────────────────────────
+function updateKPIs(){
+  const cloud=parseInt(document.getElementById('cloudSlider').value);
+  const temp=parseInt(document.getElementById('tempSlider').value);
+  const td=genTodayData(weatherData);
+  const physKWH=parseFloat(td.total);
+  const corr=xgboostCorrection(500,temp,60,cloud,12,DOY);
+  const fcKWH=(physKWH*(1+corr)).toFixed(1);
+  const corrPct=(corr*100).toFixed(1);
+  const cf=(parseFloat(fcKWH)/(CAP*9)*100).toFixed(1);
+  document.getElementById('kpiFC').textContent=fcKWH;
+  document.getElementById('kpiFC2').textContent=`↑ vs persistence +${(parseFloat(fcKWH)*0.15).toFixed(0)} kWh`;
+  document.getElementById('kpiPhys').textContent=physKWH.toFixed(1);
+  document.getElementById('kpiPhys2').textContent=`Physics baseline`;
+  document.getElementById('kpiCorr').textContent=(corr>0?'+':'')+corrPct+'%';
+  document.getElementById('kpiCF').textContent=cf+'%';
+}
+
+function updateWeatherWidget(){
+  if(!weatherData) return;
+  document.getElementById('wTemp').textContent=`${weatherData.curTemp.toFixed(1)}°C`;
+  document.getElementById('wHum').textContent=`${weatherData.curHum.toFixed(0)}%`;
+  document.getElementById('wWind').textContent=`${weatherData.curWind.toFixed(1)} km/h`;
+  document.getElementById('wCloud').textContent=`${weatherData.curCloud.toFixed(0)}%`;
+  document.getElementById('wGHI').textContent=`${(weatherData.curGHI||0).toFixed(0)} W/m²`;
+  const cc=weatherData.curCloud;
+  document.getElementById('wDesc').textContent=cc<20?'Clear skies — optimal generation':cc<50?'Partly cloudy':cc<80?'Mostly cloudy':'Overcast — reduced output';
+}
+
+function renderDayCards(){
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const today=NOW.getDay();
+  const icons=['☀','☀','⛅','⛅','🌤','☁','🌧'];
+  let html='';
+  for(let i=0;i<7;i++){
+    const dayIdx=(today+i)%7;
+    const kwh=weatherData?weatherData.dailyKWH[i].toFixed(0):(SEASONAL_KWH[NOW.getMonth()]*(0.85+Math.random()*0.3)).toFixed(0);
+    const temp=weatherData?((weatherData.raw&&weatherData.raw.daily)?weatherData.raw.daily.temperature_2m_max[i]:30+Math.random()*10).toFixed(0):(28+Math.random()*12).toFixed(0);
+    const cloud=weatherData?(weatherData.cloud[Math.min(i*3,17)]||20).toFixed(0):(10+Math.random()*50).toFixed(0);
+    const icon=cloud<20?'☀':cloud<50?'⛅':cloud<70?'☁':'🌧';
+    html+=`<div class="day-card${i===0?' today':''}">
+      <div class="dc-day">${i===0?'Today':days[dayIdx]}</div>
+      <div class="dc-icon">${icon}</div>
+      <div class="dc-temp">${temp}°C</div>
+      <div class="dc-cloud">${cloud}%</div>
+      <div class="dc-kwh">${kwh} kWh</div>
+    </div>`;
+  }
+  document.getElementById('dayCards').innerHTML=html;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// INTERACTIVE
+// ────────────────────────────────────────────────────────────────────────────
+function updateSliders(){
+  const cloud=document.getElementById('cloudSlider');
+  const temp=document.getElementById('tempSlider');
+  const cv=cloud.value;const tv=temp.value;
+  document.getElementById('cloudVal').textContent=cv+'%';
+  document.getElementById('tempVal').textContent=tv+'°C';
+  cloud.style.setProperty('--pct',((cv/100)*100)+'%');
+  temp.style.setProperty('--pct',(((tv-20)/25)*100)+'%');
+  // Update XGBoost MAPE estimate
+  const baseCloud=25;const corr=xgboostCorrection(500,parseInt(tv),60,parseInt(cv),12,DOY);
+  const cloudEffect=cv>baseCloud?(cv-baseCloud)*0.08:0;
+  const newMape=Math.max(7,Math.min(30,12.4+cloudEffect+(tv>38?(tv-38)*0.3:0)));
+  document.getElementById('gaugeVal').textContent=newMape.toFixed(1)+'%';
+  document.getElementById('kpiMape').textContent=newMape.toFixed(1)+'%';
+  const gauge=document.getElementById('gaugeNeedle');
+  const angle=-90+((newMape/40)*180);
+  gauge.querySelector('line').setAttribute('transform',`rotate(${angle-47+90},100,100)`);
+  const color=newMape<15?'var(--green)':newMape<20?'var(--sol)':'var(--red)';
+  document.getElementById('gaugeVal').style.color=color;
+  document.getElementById('kpiMape').style.color=color;
+  const xgMape=newMape.toFixed(1)+'%';
+  const barWidth=Math.min(95,(newMape/40*100)).toFixed(0)+'%';
+  document.getElementById('xgBoostBar').style.width=barWidth;
+  document.getElementById('xgBoostBarTxt').textContent=xgMape;
+  document.getElementById('xgBoostPct').textContent=xgMape;
+  renderForecast();
+  updateKPIs();
+}
+
+function scrollTo(id,btn){
+  document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});
+  document.querySelectorAll('.step-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// LIVE CLOCK
+// ────────────────────────────────────────────────────────────────────────────
+function tick(){
+  const now=new Date();
+  document.getElementById('liveClock').textContent=
+    now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' IST';
+  requestAnimationFrame(tick);
+}
+tick();
+
+// ────────────────────────────────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────────────────────────────────
+// Initial sliders
+document.getElementById('cloudSlider').style.setProperty('--pct','25%');
+document.getElementById('tempSlider').style.setProperty('--pct',`${((32-20)/25*100)}%`);
+fetchWeather();
+setInterval(fetchWeather,600000); // refresh every 10 min
+</script>
+</body>
+</html>
